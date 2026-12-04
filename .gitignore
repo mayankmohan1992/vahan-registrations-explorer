@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Runtime cache (regenerated automatically; never commit)
+dashboard/cache/
+*.log
+
+# Generated outputs
+out/
+*.csv
+
+# OS noise
+.DS_Store
+Thumbs.db
+desktop.ini

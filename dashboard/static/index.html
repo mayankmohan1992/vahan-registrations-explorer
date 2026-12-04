@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VAHAN · Registrations Explorer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232dd4bf'/%3E%3Ctext x='16' y='23' font-size='19' font-family='sans-serif' font-weight='700' text-anchor='middle' fill='%23071a1a'%3EV%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">V</div>
+    <div>
+      <h1>Registrations Explorer</h1>
+      <p>VAHAN · Ministry of Road Transport &amp; Highways</p>
+    </div>
+  </div>
+
+  <div class="scope">
+    <label class="field">
+      <span>State / UT</span>
+      <select id="stateSel"></select>
+    </label>
+    <label class="field">
+      <span>RTO / office</span>
+      <select id="rtoSel"></select>
+    </label>
+    <button id="compareBtn" class="btn ghost" title="Compare several offices">Compare</button>
+  </div>
+
+  <div class="actions">
+    <div class="seg" id="fmtSeg" title="Number format">
+      <button data-fmt="in" class="on">L / Cr</button>
+      <button data-fmt="plain">Plain</button>
+    </div>
+    <button id="refreshBtn" class="icon-btn" title="Refresh data (clears cache)">↻</button>
+    <button id="themeBtn" class="icon-btn" title="Toggle theme">◐</button>
+    <button id="exportBtn" class="icon-btn" title="Export data">⭳</button>
+  </div>
+</header>
+
+<div id="compareBar" class="compare-bar hidden">
+  <span class="compare-label">Comparing</span>
+  <div id="compareChips" class="chips"></div>
+  <button id="addCompare" class="btn tiny ghost">+ Add current office</button>
+  <button id="clearCompare" class="btn tiny ghost">Clear</button>
+</div>
+
+<div id="drillBar" class="drill-bar hidden">
+  <span class="drill-label">Filtered by</span>
+  <div id="drillChips" class="chips"></div>
+</div>
+
+<main class="wrap">
+
+  <section class="kpis" id="kpis"></section>
+
+  <div class="grid">
+    <section class="card span8" id="mainCard">
+      <div class="card-head">
+        <div>
+          <h2 id="mainTitle">Annual registrations</h2>
+          <p class="sub" id="mainSub">All years on record · drag to zoom, click a year to inspect</p>
+        </div>
+        <div class="card-tools">
+          <div class="seg" id="metricSeg">
+            <button data-metric="annual" class="on">Annual</button>
+            <button data-metric="cumulative">Cumulative</button>
+            <button data-metric="yoy">YoY %</button>
+          </div>
+          <button id="logBtn" class="btn tiny" title="Log scale">log</button>
+        </div>
+      </div>
+      <div class="chart-host" id="mainChart"></div>
+      <div class="legend" id="mainLegend"></div>
+      <div class="range-foot">
+        <span id="rangeLabel"></span>
+        <div class="presets">
+          <button data-preset="10" class="btn tiny ghost">10 yr</button>
+          <button data-preset="25" class="btn tiny ghost">25 yr</button>
+          <button data-preset="50" class="btn tiny ghost">50 yr</button>
+          <button data-preset="all" class="btn tiny ghost">Full history</button>
+          <button id="resetZoom" class="btn tiny ghost hidden">Reset zoom</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="card span4" id="insightCard">
+      <div class="card-head"><h2>What the data says</h2></div>
+      <ul class="insights" id="insights"><li class="muted">Loading…</li></ul>
+    </aside>
+
+    <section class="card span12" id="compCard">
+      <div class="card-head">
+        <div>
+          <h2>Composition over time</h2>
+          <p class="sub" id="compSub">How the mix changed, year by year</p>
+        </div>
+        <div class="card-tools">
+          <select id="dimSel" class="mini-select"></select>
+          <label class="mini-field">top <input id="topN" type="number" min="3" max="20" value="8"></label>
+          <div class="seg" id="modeSeg">
+            <button data-mode="abs" class="on">Count</button>
+            <button data-mode="pct">% share</button>
+          </div>
+        </div>
+      </div>
+      <div class="legend" id="compLegend"></div>
+      <div class="chart-host tall" id="compChart"></div>
+    </section>
+
+    <section class="card span7" id="yearCard">
+      <div class="card-head">
+        <div>
+          <h2>Year detail <span id="yearBadge" class="badge">2025</span></h2>
+          <p class="sub">Composition of that year's registrations</p>
+        </div>
+        <select id="yearSel" class="mini-select"></select>
+      </div>
+      <div class="mini-grid" id="yearDetail"></div>
+    </section>
+
+    <section class="card span5" id="heatCard">
+      <div class="card-head">
+        <div>
+          <h2>Year × class heatmap</h2>
+          <p class="sub">Brighter = more registrations that year · hover for exact counts</p>
+        </div>
+        <div class="scale-legend" aria-hidden="true"><span>0</span><i></i><span id="heatMax">max</span></div>
+      </div>
+      <div class="chart-host" id="heatChart"></div>
+    </section>
+
+    <section class="card span12" id="tableCard">
+      <div class="card-head">
+        <div>
+          <h2>Full table</h2>
+          <p class="sub">Every year on record · click a column to sort</p>
+        </div>
+        <div class="card-tools">
+          <input id="tableSearch" class="mini-input" placeholder="Year…" inputmode="numeric">
+          <button id="csvBtn" class="btn tiny">Download CSV</button>
+        </div>
+      </div>
+      <div class="table-wrap"><table id="dataTable"><thead></thead><tbody></tbody></table></div>
+    </section>
+  </div>
+
+  <footer class="foot">
+    <p><strong>Source</strong> Parivahan Analytics (vahan.parivahan.gov.in) · registration counts by
+    office of registration. “Cumulative” is the running total of all registrations on record, not a
+    count of vehicles currently plying. Newest year is year-to-date.
+    <span id="fetchedAt"></span></p>
+  </footer>
+</main>
+
+<div id="tooltip" class="tooltip hidden"></div>
+<div id="toast" class="toast hidden"></div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
