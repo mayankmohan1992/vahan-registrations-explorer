@@ -1148,7 +1148,9 @@ function drawAll(withYear = true) {
 }
 
 function renderProv() {
-  const integ = state.ys.reduce((acc, y) => acc + (state.base.v[y] || 0), 0);
+  // The check is about the scope's own series, never the drilled one: a drill
+  // has a different year set and its own total, so comparing the two lies.
+  const integ = state.base.ys.reduce((acc, y) => acc + (state.base.v[y] || 0), 0);
   const ok = integ === state.base.total;
   $('#provLine').innerHTML = state.mode === 'live'
     ? 'Live from <span class="sg-mono">analytics.parivahan.gov.in</span>, cached 6 h by the local proxy.'
@@ -1164,7 +1166,10 @@ function renderProv() {
 function updateTop() {
   if (!state.scope) return;
   $('#topScope').textContent = state.scope.name;
-  $('#topSub').textContent = `${indian(state.total)} on the register · ${state.ys.length} years`;
+  // The scope line describes the office, not the drill.
+  $('#topSub').textContent = state.drill
+    ? `${indian(state.base.total)} on the register · filtered to ${state.drill.value}`
+    : `${indian(state.base.total)} on the register · ${state.base.ys.length} years`;
   $('#modeBadge').textContent = state.mode === 'live' ? 'live' : 'baked snapshot';
   $('#modeBadge').title = state.mode === 'live'
     ? 'Reading the Parivahan API through the local proxy'
