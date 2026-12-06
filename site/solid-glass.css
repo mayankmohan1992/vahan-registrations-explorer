@@ -1,0 +1,624 @@
+/* Solid Glass — portable build (MIT, derived from github.com/deeplethe/solid-glass)
+   Two parts in one file: the token set (shadcn/ui's variable names, dark + light),
+   then a class layer that needs no Tailwind. Add class="dark" to <html> for the
+   material as designed. */
+
+:root {
+  --radius: 0.875rem;
+  /* What a control is rounded by: a step down from a pane. */
+  --radius-control: 0.7rem;
+
+  /* The page is opaque, a cool grey deep enough for a pane to stand out on;
+     the panes on it are smoked white glass, not paper. */
+  --background: oklch(0.925 0.007 265);
+  --foreground: oklch(0.16 0 0);
+
+  /* Thickness: panel < card < popover. */
+  --panel: oklch(0.975 0.004 265 / 44%);
+  --card: oklch(0.98 0.004 265 / 60%);
+  --card-foreground: oklch(0.16 0 0);
+  --popover: oklch(0.985 0.003 265 / 96%);
+  --popover-foreground: oklch(0.16 0 0);
+
+  --primary: oklch(0.2 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.3 0.02 265 / 9%);
+  --secondary-foreground: oklch(0.2 0 0);
+  --muted: oklch(0.3 0.02 265 / 7%);
+  --muted-foreground: oklch(0.47 0 0);
+  --accent: oklch(0.3 0.02 265 / 9%);
+  --accent-foreground: oklch(0.2 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.3 0.02 265 / 13%);
+  --input: oklch(0.3 0.02 265 / 15%);
+  --ring: oklch(0.7 0 0);
+
+  /* The finish. Rim: the line of light on a pane's top edge. Inner: a faint
+     second line inside it. Edge: the hairline round the outside. Shade: the
+     shadow underneath. */
+  --glass-rim: oklch(1 0 0 / 90%);
+  --glass-inner: oklch(1 0 0 / 35%);
+  --glass-edge: oklch(0.38 0.03 265 / 10%);
+  /* The thickest pane, nearly white on a pale page, would lose its edge in
+     the light: it keeps it by a firmer hairline and a shade along its foot. */
+  --popover-edge: oklch(0.38 0.03 265 / 22%);
+  --popover-under: oklch(0.38 0.03 265 / 16%);
+  --glass-shade: oklch(0.3 0.06 265 / 28%);
+  --glass-contact: oklch(0.25 0.03 265 / 6%);
+  --glass-lift: oklch(0.25 0.03 265 / 14%);
+  /* Clear glass, for small things and for the one state. */
+  --glass-control: oklch(1 0 0 / 55%);
+  --glass-control-rim: oklch(1 0 0 / 80%);
+  /* The one state. On white panes a pane of clear glass would be white on
+     white, so here it is the smoked kind: a grey tint, still lit along its
+     top edge, with a hairline dark enough to find. */
+  --glass-state: oklch(0.3 0.02 265 / 9%);
+  --glass-state-rim: oklch(1 0 0 / 85%);
+  --glass-state-edge: oklch(0.3 0.02 265 / 13%);
+  --glass-state-armed: oklch(0.3 0.02 265 / 26%);
+  /* Under the pointer. The greys shadcn/ui hovers with are tuned for a dark
+     page, where 7% of white shows; on white panes the same step vanishes. */
+  --hover: oklch(0.3 0.02 265 / 10%);
+  --hover-faint: oklch(0.3 0.02 265 / 5.5%);
+  /* The primary button is a solid pane the colour of the ink: lit along its
+     top edge, shaded along its bottom one, a hairline round it. */
+  --primary-solid: 88%;
+  --primary-rim: oklch(1 0 0 / 30%);
+  --primary-under: oklch(0 0 0 / 45%);
+  --primary-inner: oklch(1 0 0 / 7%);
+  --primary-edge: oklch(0.2 0 0 / 30%);
+  /* A field is a pane of clear glass to type on: its fill, and the line of
+     light along its top edge. */
+  --field: oklch(1 0 0 / 60%);
+  --field-rim: oklch(1 0 0);
+  --field-edge: oklch(0.3 0.02 265 / 14%);
+  /* A track a knob runs in is a groove: shaded under its upper lip, lit along
+     its lower one. */
+  --well-shade: oklch(0.3 0.06 265 / 14%);
+  --well-rim: oklch(1 0 0 / 85%);
+  /* The line a field is drawn in while it is being typed into. */
+  --focus-line: oklch(0.2 0 0 / 50%);
+  /* A knob — a switch's thumb, a slider's — is the brightest pane there is. */
+  --knob: oklch(1 0 0);
+  --knob-shade: oklch(0.3 0.06 265 / 30%);
+  /* A mark in a chart is a pane standing on its edge. */
+  --mark-solid: 84%;
+  --mark-rim: oklch(1 0 0);
+  --mark-edge: oklch(0.3 0.02 265 / 22%);
+  /* The same hairline where it is a stroke in a chart: half of a stroke falls outside the shape. */
+  --mark-line: oklch(0.3 0.02 265 / 30%);
+  --glass-blur: blur(26px) saturate(180%);
+  --glass-blur-control: blur(14px);
+
+  /* Three sources of light under the glass, kept faint enough that the page
+     still reads as one even surface. Dark has none. */
+  --light-1: oklch(0.68 0.13 165 / 7%);
+  --light-2: oklch(0.75 0.08 240 / 11%);
+  --light-3: oklch(0.68 0.13 165 / 4%);
+
+  --brand: oklch(0.68 0.13 165);
+  --brand-foreground: oklch(0.99 0 0);
+  --brand-muted: oklch(0.68 0.13 165 / 12%);
+
+  /* Motion means running; hue means finished or stopped. */
+  --status-running: oklch(0.52 0 0);
+  --status-done: oklch(0.56 0.16 248);
+  --success: oklch(0.58 0.15 152);
+  --status-interrupted: oklch(0.66 0.16 58);
+
+  /* Links, a name in running text, and the few colours code is set in. */
+  --link: oklch(0.5 0.17 255);
+  --code-inline: oklch(0.53 0.17 22);
+  --syn-keyword: oklch(0.45 0.13 255);
+  --syn-string: oklch(0.5 0.12 160);
+  --syn-number: oklch(0.55 0.14 60);
+  --syn-name: oklch(0.47 0.15 310);
+
+  /* Charts are drawn in greys, like the rest: no hue of their own. The first is the one most
+     charts lead with and the second is what it is set against, so the first is a mid-tone that
+     still reads on a card and the widest step is between those two; the rest close up from there. */
+  --chart-1: oklch(0.7 0 0);
+  --chart-2: oklch(0.54 0 0);
+  --chart-3: oklch(0.44 0 0);
+  --chart-4: oklch(0.35 0 0);
+  --chart-5: oklch(0.27 0 0);
+
+  --sidebar: oklch(0.975 0.004 265 / 44%);
+  --sidebar-foreground: oklch(0.25 0 0);
+  --sidebar-primary: oklch(0.2 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.3 0.02 265 / 9%);
+  --sidebar-accent-foreground: oklch(0.16 0 0);
+  --sidebar-border: oklch(0.3 0.02 265 / 12%);
+  --sidebar-ring: oklch(0.7 0 0);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: oklch(0.16 0 0);
+  --foreground: oklch(0.985 0 0);
+
+  --panel: oklch(1 0 0 / 4.5%);
+  --card: oklch(0.31 0 0 / 46%);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.22 0 0 / 96%);
+  --popover-foreground: oklch(0.985 0 0);
+
+  --primary: oklch(0.94 0 0);
+  --primary-foreground: oklch(0.18 0 0);
+  --secondary: oklch(1 0 0 / 10%);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(1 0 0 / 7%);
+  --muted-foreground: oklch(0.72 0 0);
+  --accent: oklch(1 0 0 / 8%);
+  --accent-foreground: oklch(0.98 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 11%);
+  --input: oklch(1 0 0 / 13%);
+  --ring: oklch(0.52 0 0);
+
+  --glass-rim: oklch(1 0 0 / 16%);
+  --glass-inner: oklch(1 0 0 / 4%);
+  --glass-edge: oklch(1 0 0 / 6%);
+  --popover-edge: var(--glass-edge);
+  --popover-under: oklch(0 0 0 / 0%);
+  --glass-shade: oklch(0 0 0 / 60%);
+  --glass-contact: oklch(0 0 0 / 10%);
+  --glass-lift: oklch(0 0 0 / 22%);
+  --glass-control: oklch(1 0 0 / 7%);
+  --glass-control-rim: oklch(1 0 0 / 11%);
+  --glass-state: var(--glass-control);
+  --glass-state-rim: var(--glass-control-rim);
+  --glass-state-edge: var(--glass-edge);
+  --glass-state-armed: var(--glass-control-rim);
+  --hover: oklch(1 0 0 / 8%);
+  --hover-faint: oklch(1 0 0 / 4%);
+  --primary-solid: 86%;
+  --primary-rim: oklch(1 0 0);
+  --primary-under: oklch(0 0 0 / 22%);
+  --primary-inner: oklch(0 0 0 / 7%);
+  --primary-edge: oklch(1 0 0 / 26%);
+  --field: oklch(1 0 0 / 6%);
+  --field-rim: oklch(1 0 0 / 15%);
+  --field-edge: oklch(1 0 0 / 8%);
+  --well-shade: oklch(0 0 0 / 38%);
+  --well-rim: oklch(1 0 0 / 9%);
+  --focus-line: oklch(1 0 0 / 40%);
+  --knob: oklch(0.97 0 0);
+  --knob-shade: oklch(0 0 0 / 55%);
+  --mark-solid: 68%;
+  --mark-rim: oklch(1 0 0);
+  --mark-edge: oklch(1 0 0 / 22%);
+  --mark-line: oklch(1 0 0 / 46%);
+  /* Neutral grey, like the page: no tint of its own, and it blurs what is
+     behind it without boosting its colour. A pane that leans blue beside a
+     grey one reads as a second palette. */
+  --glass-blur: blur(26px);
+
+  --light-1: transparent;
+  --light-2: transparent;
+  --light-3: transparent;
+
+  --brand: oklch(0.78 0.13 166);
+  --brand-foreground: oklch(0.2 0.03 166);
+  --brand-muted: oklch(0.78 0.13 166 / 15%);
+
+  --status-running: oklch(0.72 0 0);
+  --status-done: oklch(0.68 0.15 250);
+  --success: oklch(0.74 0.16 152);
+  --status-interrupted: oklch(0.77 0.15 62);
+
+  --link: oklch(0.76 0.12 250);
+  --code-inline: oklch(0.73 0.13 20);
+  --syn-keyword: oklch(0.78 0.1 250);
+  --syn-string: oklch(0.8 0.11 160);
+  --syn-number: oklch(0.8 0.12 80);
+  --syn-name: oklch(0.78 0.11 305);
+
+  --chart-1: oklch(0.94 0 0);
+  --chart-2: oklch(0.83 0 0);
+  --chart-3: oklch(0.69 0 0);
+  --chart-4: oklch(0.56 0 0);
+  --chart-5: oklch(0.44 0 0);
+
+  --sidebar: oklch(0.11 0 0 / 50%);
+  --sidebar-foreground: oklch(0.9 0 0);
+  --sidebar-primary: oklch(0.95 0 0);
+  --sidebar-primary-foreground: oklch(0.18 0 0);
+  --sidebar-accent: oklch(1 0 0 / 8%);
+  --sidebar-accent-foreground: oklch(0.98 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.48 0 0);
+}
+
+/* ============================================================================
+   Solid Glass — portable class layer (no Tailwind, no React, no build step)
+   Put this AFTER tokens.css, or paste both into one <style> block.
+   ----------------------------------------------------------------------------
+   Four rules that make it one material:
+     1. The finish is at the edge.   rim + hairline + shadow. Never a gradient
+                                     across the face.
+     2. Heavy, not airy.             neutral grey panes; blur softens what is
+                                     behind, it does not boost its colour.
+     3. Depth is thickness.          panel < card < popover. Thicker = more
+                                     opaque.
+     4. One state.                   hovered / chosen / held-open all wear the
+                                     same small pane of clear glass.
+   ========================================================================== */
+
+:root {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo,
+    Consolas, monospace;
+  --sg-text: 14px;
+  --sg-text-sm: 13px;
+  --sg-text-xs: 11px;
+}
+
+/* ---- Page ---------------------------------------------------------------- */
+
+.sg {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: var(--sg-text);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-synthesis-weight: none;
+  text-rendering: optimizeLegibility;
+  /* Light theme sits on three very faint sources of light. Dark has none. */
+  background-image:
+    radial-gradient(62rem 42rem at 12% -6rem, var(--light-1), transparent 62%),
+    radial-gradient(52rem 38rem at 92% 4rem, var(--light-2), transparent 60%),
+    radial-gradient(64rem 46rem at 55% 110%, var(--light-3), transparent 62%);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+/* Dark is the material as designed. Add .dark to <html>, or set
+   data-theme="dark" on the .sg element (see the selector below). */
+html.dark { color-scheme: dark; }
+html.dark .sg,
+.sg.dark {
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+/* ---- Thickness 1: panel (thinnest) ---------------------------------------
+   What a page is laid out in: columns, list frames, quiet wells. */
+
+.sg-panel {
+  background-color: var(--panel);
+  border-width: 0;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    inset 0 0 0 1px var(--glass-inner),
+    0 0 0 1px var(--glass-edge),
+    0 1px 2px var(--glass-contact),
+    0 12px 32px -14px var(--glass-shade);
+}
+
+/* ---- Thickness 2: card ---------------------------------------------------
+   The main pane: a content card, a message container, a toolbar. */
+
+.sg-card {
+  background-color: var(--card);
+  color: var(--card-foreground);
+  border-width: 0;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    inset 0 0 0 1px var(--glass-inner),
+    0 0 0 1px var(--glass-edge),
+    0 1px 2px var(--glass-contact),
+    0 12px 32px -14px var(--glass-shade);
+}
+
+/* ---- Thickness 3: popover -----------------------------------------------
+   Menus, dialogs, tooltips, dropdowns — lifted furthest off the page.
+   Nearly opaque: never put a text field inside a thin pane. */
+
+.sg-popover {
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+  border-width: 0;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    inset 0 -1px 0 var(--popover-under),
+    0 0 0 1px var(--popover-edge),
+    0 24px 60px -18px var(--glass-shade),
+    0 6px 16px -6px var(--glass-lift);
+}
+
+/* ---- Clear glass: small controls ---------------------------------------
+   A message bubble, a glass button, an icon button. Less blur than a pane. */
+
+.sg-control {
+  background-color: var(--glass-control);
+  border-width: 0;
+  -webkit-backdrop-filter: var(--glass-blur-control);
+  backdrop-filter: var(--glass-blur-control);
+  box-shadow:
+    inset 0 1px 0 var(--glass-control-rim),
+    0 0 0 1px var(--glass-edge),
+    0 1px 2px var(--glass-contact);
+}
+
+/* ---- Solid pane: the primary button ------------------------------------
+   A pane the colour of the ink: light along the top, shade along the bottom,
+   a hairline round it, a shadow to stand on. The face stays flat. */
+
+.sg-solid {
+  background-color: color-mix(in oklch, var(--primary) var(--primary-solid), transparent);
+  color: var(--primary-foreground);
+  border: 1px solid color-mix(in oklab, var(--primary) 55%, var(--primary-edge));
+  -webkit-backdrop-filter: var(--glass-blur-control);
+  backdrop-filter: var(--glass-blur-control);
+  box-shadow:
+    inset 0 1px 0 var(--primary-rim),
+    inset 0 -1px 0 var(--primary-under),
+    inset 0 0 0 1px var(--primary-inner),
+    0 1px 2px var(--glass-contact),
+    0 8px 18px -9px var(--glass-shade);
+}
+.sg-solid:hover { background-color: color-mix(in oklch, var(--primary) calc(var(--primary-solid) - 10%), transparent); }
+.sg-solid:active {
+  box-shadow:
+    inset 0 1px 0 var(--primary-rim),
+    inset 0 -1px 0 var(--primary-under),
+    inset 0 0 0 1px var(--primary-inner),
+    0 1px 1px var(--glass-contact);
+}
+
+/* Small things filled with the ink: badge, filled progress bar, switch on,
+   checked box. Same pane, no shadow (a full shadow on 20px reads as a bevel). */
+.sg-solid-sm {
+  background-color: color-mix(in oklch, var(--primary) var(--primary-solid), transparent);
+  color: var(--primary-foreground);
+  border-width: 0;
+  box-shadow:
+    inset 0 1px 0 var(--primary-rim),
+    inset 0 -1px 0 color-mix(in oklch, var(--primary-under) 45%, transparent);
+}
+
+/* ---- Field: a pane of clear glass to type on --------------------------- */
+
+.sg-input {
+  background-color: var(--field);
+  color: var(--foreground);
+  border-width: 0;
+  box-shadow:
+    inset 0 1px 0 var(--field-rim),
+    0 0 0 1px var(--field-edge);
+}
+.sg-input::placeholder { color: var(--muted-foreground); }
+/* Typing: the line brightens. That is all — no 3px ring. */
+.sg-input:focus,
+.sg-input:focus-within {
+  outline: none;
+  box-shadow:
+    inset 0 1px 0 var(--field-rim),
+    0 0 0 1.5px var(--focus-line);
+}
+.sg-input[aria-invalid="true"] {
+  box-shadow:
+    inset 0 1px 0 var(--field-rim),
+    0 0 0 1px color-mix(in oklch, var(--destructive) 60%, transparent);
+}
+
+/* ---- Groove: a track cut into the surface ------------------------------
+   Progress track, slider rail, unticked box. Light falls the other way:
+   shaded under the upper lip, lit along the lower one. */
+
+.sg-well {
+  background-color: transparent;
+  border-width: 0;
+  box-shadow:
+    inset 0 1px 2px var(--well-shade),
+    inset 0 -1px 0 var(--well-rim);
+}
+
+/* ---- The one state: chosen / held-open / hovered ----------------------
+   A faint tint, a line of light on top, a hairline round it. No gradient,
+   no shadow — otherwise a list row starts to look like a raised button. */
+
+.sg-chosen,
+.sg-held[data-popup-open],
+.sg-held[aria-expanded="true"] {
+  background-color: var(--glass-state);
+  box-shadow:
+    inset 0 1px 0 var(--glass-state-rim),
+    0 0 0 1px var(--glass-state-edge);
+}
+/* One step brighter: the tag the next Backspace will remove. */
+.sg-chosen.sg-armed {
+  background-image: linear-gradient(var(--glass-state), var(--glass-state));
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    0 0 0 1px var(--glass-state-armed);
+}
+
+/* Pointer hover on neutral rows: the theme's own step, and no more. */
+.sg-row { border-radius: var(--radius-control); transition: background-color 120ms ease; }
+.sg-row:hover { background-color: var(--hover-faint); }
+.sg-row:active { background-color: var(--hover); }
+
+/* ---- Small parts ------------------------------------------------------- */
+
+.sg-divider { height: 1px; background-color: var(--border); border: 0; }
+
+.sg-knob {
+  background-color: var(--knob);
+  border-width: 0;
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    0 1px 2px var(--knob-shade);
+}
+
+/* A mark in a chart is a pane standing on its edge. Colour comes from the
+   caller (--mark-color on the bar's wrapper). */
+.sg-mark {
+  background-color: color-mix(in oklch, var(--mark-color, var(--chart-1)) var(--mark-solid), transparent);
+  border-width: 0;
+  box-shadow:
+    inset 0 1px 0 var(--mark-rim),
+    0 0 0 1px var(--mark-edge);
+}
+
+.sg-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  height: 20px;
+  padding: 0 0.5rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--sg-text-xs);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.sg-kbd {
+  display: inline-flex;
+  align-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: var(--sg-text-xs);
+  color: var(--muted-foreground);
+  background-color: var(--glass-control);
+  box-shadow:
+    inset 0 1px 0 var(--glass-control-rim),
+    0 0 0 1px var(--glass-edge),
+    0 1px 0 var(--glass-contact);
+}
+
+/* ---- Controls ---------------------------------------------------------- */
+
+.sg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+  height: 32px;
+  padding: 0 0.85rem;
+  border-radius: var(--radius-control);
+  font-size: var(--sg-text-sm);
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+.sg-btn:focus-visible,
+.sg-input:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--background), 0 0 0 3.5px var(--focus-line);
+}
+.sg-btn--ghost {
+  background-color: transparent;
+  border: 0;
+  color: var(--muted-foreground);
+}
+.sg-btn--ghost:hover { background-color: var(--hover); color: var(--foreground); }
+.sg-btn--outline { background-color: var(--glass-control); color: var(--foreground); }
+
+/* ---- Type -------------------------------------------------------------- */
+
+.sg-muted { color: var(--muted-foreground); }
+.sg-mono { font-family: var(--font-mono); }
+.sg-num { font-variant-numeric: tabular-nums; }
+.sg-label { font-size: var(--sg-text-xs); font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted-foreground); }
+.sg-title { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+.sg-code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  color: var(--code-inline);
+  background-color: var(--muted);
+  padding: 0.1em 0.35em;
+  border-radius: 5px;
+}
+
+/* ---- Motion -----------------------------------------------------------
+   Motion means something is running. Hue means finished or stopped.
+   Nothing moves to decorate. Only allow these two. */
+
+@keyframes sg-dot-flash {
+  0%, 80%, 100% { opacity: 0.25; }
+  40% { opacity: 1; }
+}
+.sg-dots { display: inline-flex; gap: 3px; }
+.sg-dots i {
+  width: 3px; height: 3px; border-radius: 999px;
+  background-color: currentColor; opacity: 0.25;
+  animation: sg-dot-flash 1.4s ease-in-out infinite;
+}
+.sg-dots i:nth-child(2) { animation-delay: 0.16s; }
+.sg-dots i:nth-child(3) { animation-delay: 0.32s; }
+
+@keyframes sg-glint {
+  0% { background-position: -140% 0; }
+  100% { background-position: 240% 0; }
+}
+.sg-running {
+  background-image: linear-gradient(
+    100deg,
+    var(--muted-foreground) 42%,
+    var(--foreground) 50%,
+    var(--muted-foreground) 58%
+  );
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: sg-glint 2.6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sg-dots i, .sg-running { animation: none; }
+  .sg-running { color: var(--muted-foreground); background-image: none; }
+}
+
+/* ---- No transparency, on request --------------------------------------
+   Blur costs the browser work and puts text over whatever shows through.
+   Drop it, keep the rim, hairline and shadow — they were most of the
+   material to begin with. Honoured for a whole page or one subtree. */
+
+[data-glass="opaque"] .sg-panel, [data-glass="opaque"] .sg-card,
+[data-glass="opaque"] .sg-popover, [data-glass="opaque"] .sg-control,
+.sg[data-glass="opaque"] .sg-panel, .sg[data-glass="opaque"] .sg-card,
+.sg[data-glass="opaque"] .sg-popover, .sg[data-glass="opaque"] .sg-control {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --primary-solid: 100%;
+    --panel: oklch(0.947 0.006 265);
+    --card: oklch(0.958 0.005 265);
+    --popover: oklch(0.98 0.003 265);
+    --sidebar: oklch(0.985 0 0);
+  }
+  .dark {
+    --primary-solid: 86%;
+    --panel: oklch(0.19 0 0);
+    --card: oklch(0.225 0 0);
+    --popover: oklch(0.22 0 0);
+    --sidebar: oklch(0.13 0 0);
+  }
+  .sg-panel, .sg-card, .sg-popover, .sg-control, .sg-solid {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

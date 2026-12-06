@@ -1,193 +1,212 @@
 # Architecture
 
-Two processes' worth of code, one process in practice: `server.py` proxies and caches,
-the browser renders. No database, no framework, no build.
+One front end, two data sources, no framework and no database.
 
 ```
-┌──────────────────────────── browser ────────────────────────────┐
-│ index.html  ── styles.css ── app.js                              │
-│                                                                  │
-│  state  ──► loaders ──► state ──► draw*() ──► SVG                │
-│    ▲                                  │                          │
-│    └────────── pointer events ◄───────┘                          │
-└──────────────────────────────┬───────────────────────────────────┘
-                               │ fetch /api/*
-┌──────────────────────────────▼───────────────────────────────────┐
-│ server.py  (ThreadingHTTPServer, 127.0.0.1)                       │
-│                                                                  │
-│  /api/*  ──► cached(key, producer) ──► api_json(path, params)     │
-│                    │                        │  Semaphore(8)       │
-│                    ▼                        ▼                    │
-│              cache/*.json            analytics.parivahan.gov.in  │
-│              (6 h TTL, stale on error)                           │
-└──────────────────────────────────────────────────────────────────┘
+                    ┌───────────────── bake time (residential IP) ─────────────────┐
+                    │  scripts/bake_site.py                                       │
+                    │      └── analytics.parivahan.gov.in  ──► site/data/*.json   │
+                    └─────────────────────────────────────────────────────────────┘
+                                              │ committed to git
+                                              ▼
+┌──────────────────────────────── browser ─────────────────────────────────────┐
+│  site/index.html ── solid-glass.css + site.css ── app.js                     │
+│                                                                              │
+│  state ──► adapters ──► state ──► draw*() ──► SVG                            │
+│    ▲                    │  │                                                 │
+│    └── pointer/keyboard ┘  └── detectMode(): api/ping                        │
+└───────────────────────────────┬──────────────────────────────────────────────┘
+                                │ baked: fetch('data/…')      live: fetch('api/…')
+                                ▼                                     ▼
+                    site/data/manifest.json            dashboard/server.py
+                    site/data/breakdown/*.json         (ThreadingHTTPServer, 127.0.0.1)
+                                                              │ 6 h disk cache
+                                                              ▼
+                                                    analytics.parivahan.gov.in
 ```
 
 ---
 
-## 1. Server (`dashboard/server.py`)
+## 1. Why a bake step exists
 
-### Modules and responsibilities
+The upstream service sends:
 
-| Symbol | Role |
-|---|---|
-| `BASE_PARAMS` | the canonical parameter block from the upstream page (timePeriod, archive flags, empty filters). **Every** request is built as `dict(BASE_PARAMS) | overrides`. |
-| `DIMS` | the dimension registry: `(state key, UI label, upstream query param)`. Single source of truth for the client's dropdown and the server's fan-out. |
-| `cached(key, producer)` | disk cache. Returns fresh JSON if < 6 h old; otherwise calls the producer and writes. If the producer fails and a stale file exists, returns stale. |
-| `api_json(path, params)` | builds the URL, retries 3× with backoff, caches by URL. |
-| `dimension_values()` | scrapes option lists out of the dashboard HTML (`<select name="…">`), 24 h cache. Also returns state codes and names. |
-| `series_for(state, rto, dim, value)` | one yearly series, optionally filtered to a dimension value. Returns `{year: count}` (zero-count years dropped). |
-| `total_for(state, rto)` | cumulative total, parses the comma-grouped string. |
-| `breakdown(state, rto, dim)` | fan-out: `ThreadPoolExecutor(8)` over every value of the dimension, then assembles `{dim, years, series[]}`. Cached per (scope, dimension). |
-| `snapshot(state, rto, year)` | five per-year distribution calls, cached per (scope, year). |
+```
+Cross-Origin-Resource-Policy: same-origin
+X-Frame-Options: DENY
+```
 
-### HTTP layer
+and no `Access-Control-Allow-Origin`. A page served from `github.io` cannot read those responses,
+and a proxy in the browser is not possible. GitHub Pages is also static — there is no server to
+proxy through. The only way to publish the data without a backend is to **fetch it at build time
+and commit the result**, which is what `scripts/bake_site.py` does.
 
-- `ThreadingHTTPServer` with daemon threads; one handler class, a dispatch chain in `do_GET`.
-- Static files come from `static/` with explicit content types.
-- All errors are JSON: `{"error": "..."}` with a 500; unknown paths 404.
-- No CORS middleware is needed — the page is same-origin with the API.
-- `--open` launches the default browser one second after bind.
-
-### Caching rules
-
-- Key = the full upstream URL (plus scope for derived payloads), SHA-1 truncated, stored as
-  `cache/<hash>.json` = `{"ts": epoch, "data": …}`.
-- TTL 6 h. `/api/refresh` deletes the directory contents; the UI reloads afterwards.
-- Stale-on-error: a dead upstream degrades to last-known data rather than an empty chart.
-- Deleting the cache is always safe (invariant 9 in AGENTS.md).
-
-### Why fan-out instead of one query
-
-Upstream has no "year × dimension" endpoint: `durationWiseRegistrationTable` is a time series
-with filters, `classdistribution` is a distribution for one period. A matrix therefore costs
-*one request per value*. 76 classes ≈ 76 requests ≈ 3 s cold at 8-wide, then cached forever
-within the TTL. This is the main performance characteristic of the app.
+Trade-off, stated plainly: the published page is a snapshot. Its age is printed in the sidebar
+and in the footer, and it never silently pretends to be live.
 
 ---
 
-## 2. Client (`dashboard/static/app.js`)
+## 2. The snapshot format
 
-### State
+```
+site/data/manifest.json
+{
+  "generated": "2026-12-06T05:06:23Z",
+  "year": 2026,
+  "source": "…",
+  "dims":    [ { "key": "vehicleClasses", "label": "Vehicle class", "values": [...] }, … ],   // 9
+  "states":  [ { "code": "RJ", "name": "Rajasthan" }, … ],                                   // 36
+  "scopes":  [ { "id": "RJ|14", "state": "RJ", "rto": "14", "name": "JAIPUR (FIRST) RTO - RJ14",
+                 "kind": "office", "years": { "1936": 3, … }, "total": 1727033 }, … ],        // 179
+  "deep":    [ "RJ|0", "RJ|14", "RJ|59", "RJ|141", "RJ|52", "RJ|142" ]
+}
 
-One flat object. Everything renders from it; nothing else holds truth.
-
-```js
-state = {
-  fmt,                    // "in" (L/Cr) | "plain"
-  meta, rtos,             // /api/bootstrap, /api/rtos
-  scope: {state, rto},    // current selection
-  series,                 // {years:{y:n}, total}      ← unfiltered scope series
-  drill, filtered,        // {dim, value} + {years,total} when drilled
-  metric, log,            // "annual" | "cumulative" | "yoy",  boolean
-  range: [from, to],      // zoom window, persists across redraws
-  selectedYear,
-  breakdown,              // {dim, years, series[]}
-  dim, topN, compMode,    // composition controls
-  hidden,                 // Set of hidden legend keys
-  compare, compareOn,     // overlay series
-  sortKey, sortDir, tableQuery,
+site/data/breakdown/RJ_14__vehicleClasses.json
+{
+  "dim": "vehicleClasses",
+  "years": [1936, …, 2026],
+  "series": [ { "key": "M-Cycle/Scooter", "values": { "1936": 1, … }, "total": 1073057 }, … ]
 }
 ```
 
-Derived selectors (`srcYears`, `currentYears`, `currentCounts`, `inRange`) always read
-`filtered` when a drill is active, otherwise `series`. **Never** read `state.series.years`
-directly in a draw function.
+- `years` keys are **strings** (JSON), values are ints. Zero-count years are dropped, which is why
+  a scope's `years` map is sparse.
+- One file per (scope, dimension) so the browser fetches only the matrix it draws. Total snapshot
+  is ~400 KB for 179 scopes and 54 matrices.
+- `deep` is the contract: a scope is either fully sliceable or it is not, and the UI says so
+  (◆ in the office picker) instead of failing quietly.
+
+---
+
+## 3. The bake (`scripts/bake_site.py`)
+
+1. Scrape the dashboard page once for the option lists (`<select name="…">`) — 9 dimensions,
+   36 states. These are the authoritative values; they are sent upstream verbatim.
+2. Pull a yearly series + cumulative total for **every state (rto=0) and every Rajasthan office**
+   (143, including fitness centres and dealers — they are grouped separately in the UI). Two
+   requests each, eight in flight.
+3. Pull a full year × value matrix for each dimension of each scope in `DEEP`, one request per
+   value of that dimension (up to 76), reusing the same pool.
+4. Retry whatever came back 429 up to three times, 20 s apart, so an office cannot silently
+   disappear from the picker.
+5. Assert `Σ(years) == total` per scope and print it; then write `manifest.json` atomically.
+
+Re-running is cheap: matrices already on disk are skipped unless `--force`.
+
+Rate limit is ~1500 requests/minute per IP. A cold bake of the current scope set is ~1.1k
+requests and finishes in about 30 s, occasionally touching the limit at the end.
+
+---
+
+## 4. The client (`site/app.js`)
+
+### Adapters — the only place the two modes differ
+
+| Function | baked | live |
+|---|---|---|
+| `detectMode()` | `api/ping` 404s → `static` | `api/ping` → `{ok:true}` → `live` |
+| `loadBoot()` | `data/manifest.json` | `api/bootstrap` |
+| `scopesFor(state)` | filter `manifest.scopes` | `api/rtos?state=` |
+| `seriesFor(scope)` | from the manifest entry | `api/series?state=&rto=`, memoised |
+| `breakdownFor(scope, dim)` | `data/breakdown/<scope>__<dim>.json` if scope is in `deep` | `api/breakdown?…` (always available) |
+
+### State
+
+One flat object; everything renders from it and nothing else holds truth.
+
+```js
+state = {
+  mode, boot, stateCode, scope,
+  base: { v, ys, total },   // the scope's own series
+  v, ys, total,             // same, or the drilled series when state.drill is set
+  drill, metric, log, range, year,
+  dim, topN, pct, hidden, fmt,
+  compare, compareData,     // up to 4 overlays
+  bd, bdPending,            // dimension -> breakdown, lazily loaded
+  sortKey, sortDir, query, theme,
+}
+```
+
+Derived helpers (`metricValues`, `visibleYears`) always read `v/ys`, never `base`, so a drill
+filters every panel at once.
 
 ### Render pipeline
 
 ```
-drawAll()
-  ├─ drawMain()        trend chart + interactions + compare overlay + main legend
-  ├─ drawComposition() stacked bars + legend
-  ├─ drawHeatmap()     year × class grid
-  ├─ renderKPIs()      6 cards
-  ├─ renderInsights()  auto-written bullets
-  ├─ renderTable()     sortable table
-  └─ renderRangeLabel()
+drawAll()  ─┬─ renderKpis()      6 cards
+            ├─ drawMain()        area / line / YoY bars, brush-zoom, compare overlays, peak
+            ├─ drawComp()        stacked bars, top-N + Other, brand-leading ramp
+            ├─ drawHeat()        year × value grid, 12 rows
+            ├─ renderInsights()  bullets computed from the visible series only
+            ├─ renderTable()     sortable, filterable, CSV
+            ├─ renderYear()      5 dimension columns for the selected year
+            └─ renderProv()      bake time + the Σ == total check
 ```
 
-Every draw function starts by clearing its host and rebuilding the SVG. That is deliberate:
-the data is small (≤ ~90 years, ≤ ~20 series) and full redraws remove an entire class of
-diffing bugs. Pointer state is rebuilt per draw, so interactions must be re-attached inside
-the draw function — which they are.
+Every draw starts by clearing its host and rebuilding the SVG. The data is small (≤ 90 years,
+≤ 20 series) and full redraws delete a whole class of diffing bugs. Pointer state is therefore
+rebuilt inside each draw.
 
-Narrow update paths (e.g. `selectYear`, legend toggle) call only the functions that need to
-change, then `syncHash()`.
+Narrow updates (`selectYear`, legend toggles, drill) call only the functions that changed.
 
 ### Chart engine
 
-Hand-rolled primitives, no library:
-
-- `svgEl(tag, attrs)` — namespaced element factory; `el()` is the HTML equivalent.
-- Scales are closures: `x(year)` maps a year to a pixel inside the plot; `yScale(value)` maps
-  a value, honouring `state.log`. Domains are computed per draw from the visible range.
-- Nice ticks: `niceStep(span)` picks 1/2/2.5/5 × 10ⁿ; `yearTicks(y0, y1)` picks a year step so
-  there are ≤ 9 labels, and the last year is always labelled explicitly.
-- Areas are `<path>` with a `<linearGradient>` fill; lines are stroked paths; year-on-year is a
-  bar series with a zero baseline.
-- **Interaction**: a single transparent `<rect>` ("hit") covers the plot and captures pointer
-  events with `setPointerCapture`. One handler decides drag-vs-click by movement distance
-  (> 14 px = brush zoom, otherwise select the nearest year). This avoids the classic bug where
-  a drag also fires a click.
-- Tooltips are a single fixed-position DOM node (`#tooltip`), positioned on every move and
-  hidden on `pointerleave`.
-
-### Composition chart specifics
-
-- Series are ranked by total; the first `topN` are drawn individually and the rest are merged
-  into `Other (n)`.
-- Bars are stacked per year in series order, bottom-up. `% share` normalises each year to 100.
-- Click resolution is coordinate-based: the handler takes the year band from x, then walks the
-  stacked heights to find which segment sits under y. `Shift`-click on a segment or a legend
-  chip drills; plain click selects the year.
-- The current (partial) year gets a dashed outline; the x-axis labels it `YYYY YTD`.
+- `svgEl(tag, attrs)` — namespaced element factory.
+- Scales are closures: `x(year)`, `yScale(value)` honouring `state.log`. Domains come from the
+  visible range each draw.
+- Ticks: `niceTicks()` picks 1/2/2.5/5 × 10ⁿ; `yearTicks()` caps at ~10 labels and drops a label
+  that would collide with the right-anchored `YYYY YTD`.
+- **Interaction**: one transparent `<rect>` covers the plot, captures the pointer, and decides
+  drag-vs-click by distance (> 3 px inside the handler = brush zoom, otherwise select the nearest
+  year). One handler, so a drag can never also fire a click.
+- Composition segments carry `data-key` / `data-year`; hit resolution reads x for the band, then
+  walks the stacked rects under y. Hovering a legend entry dims every other segment — the
+  practical fix for a nine-series grey stack.
+- Marks follow the material: a segment is a pane on its edge — 90% fill, a 1 px separator in the
+  page colour.
 
 ### URL hash
 
-`#s=RJ&r=14&m=annual&d=vehicleClasses&n=8&y=1936-2026&x=vehicleFuels:PETROL`
-— scope, metric, dimension, top-N, zoom range and drill. Written with
-`history.replaceState` on every state change; read once in `init()` before first render.
+`#s=RJ&r=14&m=annual&d=vehicleClasses&n=8&y=1936-2026&x=vehicleFuels:PETROL&c=RJ|59,RJ|141&t=light`
+
+Written with `history.replaceState` on every state change, read once in `init()` before the first
+render. A shared link reproduces the exact view, including drill and theme.
 
 ---
 
-## 3. Data flow of one page load
+## 5. The live server (`dashboard/server.py`)
 
-1. `GET /api/bootstrap` → states + dimension values (server may scrape the page on first run).
-2. `GET /api/rtos?state=RJ` → office list, grouped in the UI into offices vs other.
-3. `GET /api/series?state=RJ&rto=14` → `{years, total}`; range defaults to full extent,
-   selected year defaults to last full year.
-4. `drawAll()` renders everything that depends on the series.
-5. `GET /api/breakdown?dim=vehicleClasses` (not awaited) → stacked chart + heatmap appear when
-   ready; meanwhile the card shows a spinner.
-6. `GET /api/snapshot?year=<selected>` → year-detail card.
-
-Changing scope repeats 3–6 and resets the zoom range. Drilling repeats 3 only (through
-`/api/series?dim=…&value=…`).
-
----
-
-## 4. Performance
-
-| Operation | Cost |
-|---|---|
-| Cold page load (cached server) | ~300 ms, 3 requests |
-| Cold breakdown, 37 populated classes | ~2–4 s, 76 upstream calls, 8-wide |
-| Warm breakdown | ~5 ms from disk |
-| Redraw on resize / metric switch | < 30 ms for 90 years × 20 series |
-| Heatmap | 9 rows × N years rects, still immediate at 90 years |
-
-The heaviest client-side case is the composition chart with `topN=20` and full history
-(~1 800 rects) — still well under a frame budget on a modern laptop.
+- `ThreadingHTTPServer` on `127.0.0.1`; serves `../site` and `/api/*` from the same origin, which
+  is why the browser needs no CORS.
+- `BASE_PARAMS` is the canonical parameter block from the upstream page; every request is
+  `dict(BASE_PARAMS) | overrides`.
+- `cached(key, producer)` — disk cache in `dashboard/cache/`, 6 h TTL, **stale-on-error**.
+- `api_json()` — 3 tries with backoff, 8 concurrent via `Semaphore(8)`.
+- Fan-out: upstream has no "year × dimension" endpoint, so a matrix costs one request per value.
+  `breakdown()` maps a `ThreadPoolExecutor(8)` over them and assembles the same shape the bake
+  writes, which is why the front end cannot tell the two modes apart.
+- `/api/ping` exists only so the front end can tell it is on the live server.
 
 ---
 
-## 5. Extension seams
+## 6. Performance
 
-- **New dimension**: append to `DIMS` in `server.py`; the option list, the API fan-out and the
-  UI dropdown all follow automatically.
-- **New endpoint**: add a `def` + a route in `do_GET`, then a loader in `app.js`.
-- **New card**: add a `.card` + `.chart-host` in `index.html`, write `drawX()`, call it from
-  `drawAll()`.
-- **New metric** (e.g. rolling 12-month): extend the `#metricSeg` buttons and the switch in
-  `drawMain()`; keep `state.metric` as the single selector.
+| Operation | baked | live |
+|---|---|---|
+| First paint | one 86 KB manifest + one 8 KB matrix | 3 API calls |
+| Cold breakdown (37 classes) | already on disk | ~2–4 s, 76 upstream calls at 8-wide |
+| Warm breakdown | disk | ~5 ms from the server cache |
+| Redraw on resize / metric switch | < 30 ms | < 30 ms |
+| Full re-bake | ~30 s, ~1.1k requests | — |
+
+---
+
+## 7. Extension seams
+
+- **New dimension** — append to `DIMS` in `server.py` *and* `DIMS` in `bake_site.py`; the option
+  list, the fan-out and the dropdown all follow. Then re-bake.
+- **More scopes with matrices** — add ids to `DEEP`; each costs ~208 requests and ~10 KB.
+- **New endpoint** — a `def` plus a route in `do_GET`, then an adapter in `app.js`.
+- **New card** — a `.card` + `.charthost` in `index.html`, a `drawX()`, one line in `drawAll()`.
+- **New metric** — extend `#segMetric` and the switch in `drawMain()`; keep `state.metric` as the
+  single selector.

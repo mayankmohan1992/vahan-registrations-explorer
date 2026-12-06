@@ -148,6 +148,7 @@ entities (`&amp;`) — unescape it.
 
 | Route | Returns |
 |---|---|
+| `GET /api/ping` | `{ok, mode, year}` — how the front end knows it is on the live server |
 | `GET /api/bootstrap` | states, dimension definitions + values, current year |
 | `GET /api/rtos?state=RJ` | offices for a state (prepends `{code:"0"}` = all) |
 | `GET /api/series?state=RJ&rto=14[&dim=vehicleClasses&value=Motor%20Car]` | `{years:{year:count}, total}` |
@@ -182,3 +183,26 @@ Cache keys are the full upstream URL (plus the logical scope), TTL 6 h, stale-on
    means new endpoint names; grep it for `publicdashboard/`.
 3. The old JSF dashboard (`vahan4dashboard`) still carries the same numbers if needed, but it
    needs a headed browser and `javax.faces.ViewState` dance — use it only as a last resort.
+
+---
+
+## 7. Publishing a static build (GitHub Pages)
+
+The API refuses cross-origin browser calls — `Cross-Origin-Resource-Policy: same-origin`, no
+`Access-Control-Allow-Origin`, and `X-Frame-Options: DENY` — so a page on `github.io` cannot read
+it, and a static host has no server to proxy through. The published site therefore runs on a
+snapshot that `scripts/bake_site.py` writes to `site/data/`:
+
+| Snapshot file | Source | Requests |
+|---|---|---|
+| `manifest.json` — 179 scopes, yearly series + totals | `/json_rtos` + `durationWiseRegistrationTable` + `dashboardcount` | 2 per scope |
+| `manifest.json` — dimension lists | the `<select>` elements of `/publicdashboard/vahan` | 1 |
+| `breakdown/<scope>__<dim>.json` — 54 matrices | `durationWiseRegistrationTable` filtered per value | 1 per value |
+
+Budget: ~1500 requests/minute per IP. A cold bake of the current scope set is ~1.1k requests,
+about 30 s at 8-wide; the script backs off on 429 and retries missing scopes in a second pass so
+an office cannot silently vanish from the picker.
+
+Integrity rule, re-checked by the bake: **Σ(years) must equal `totalTransactions`** for every
+scope. `vehicleCategoryGroup` and `evType` are the two dimensions that legitimately do not sum to
+the total (overlapping groups; EVs only) — never use them for a share-of-total claim.

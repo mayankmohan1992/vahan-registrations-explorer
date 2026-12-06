@@ -1,25 +1,59 @@
 # VAHAN Registrations Explorer
 
-An offline-capable dashboard and CLI for **vehicle registrations in India**, built on the
-Parivahan Analytics JSON API — every year on record (back to 1936 for Jaipur, 1889 for
-Rajasthan as a whole), sliceable by office, vehicle class, category, fuel, emission norm,
-owner type and more.
+**Live: <https://mayankmohan1992.github.io/vahan-registrations-explorer/>** — no install, no login.
 
-No PDFs, no scraping, no cloud, no dependencies. Python standard library + vanilla
-JavaScript and hand-rolled SVG charts.
+Every vehicle registration on record at Jaipur's RTOs, and at all 143 offices in Rajasthan,
+sliceable by vehicle class, fuel, emission norm, owner type and more. Built from the
+government's own VAHAN register through the Parivahan Analytics JSON API.
 
-![Dashboard, dark theme](docs/screenshot-dark.png)
+![Dashboard, dark](docs/screenshot-dark.png)
 
 ---
 
-## Quick start
+## What it does
+
+| View | What it answers |
+|---|---|
+| **KPI strip** | Total on the register, current year to date, last full year with YoY, 10-year CAGR, peak year, years of history |
+| **Registrations per year** | Full history (1936 → today for RJ-14), area / line / YoY, log scale, drag-to-zoom, click a year |
+| **Composition over time** | Stacked bars for any of 9 dimensions, counts or % share, top-N + "Other" |
+| **Year detail** | For one year: top classes, fuels, categories, emission norms and status with shares |
+| **Year × class heatmap** | Which classes drove which years |
+| **Every year on record** | Sortable, searchable table with YoY, cumulative and share; CSV export |
+| **Compare** | Up to four offices overlaid on one chart, solid/dashed alternation so colour is not the only cue |
+| **Insights** | Auto-written summary: peak, sharpest rise and fall, decade CAGR, dominant class, partial-year warning |
+
+Scope any state, then any office. `Shift`-click a stacked segment, a legend chip or a heatmap
+cell to drill the whole dashboard into that value; `Esc` clears. Hovering a legend entry isolates
+its segments. The whole view — scope, metric, dimension, zoom, drill, comparison, theme — lives in
+the URL, so any view can be shared.
+
+---
+
+## Two ways to run it
+
+The Parivahan API sends `Cross-Origin-Resource-Policy: same-origin` and no CORS header, so a
+browser on `github.io` **cannot** call it. That single fact shapes the design: one front end, two
+data sources, identical behaviour.
+
+| Mode | What serves the numbers | When |
+|---|---|---|
+| **baked** | `site/data/*.json`, a snapshot pulled by `scripts/bake_site.py` | the published page — works offline, no server |
+| **live** | `dashboard/server.py`, a stdlib proxy with a 6 h disk cache | a local run on a normal connection |
+
+The front end asks `GET api/ping` once. If the local server answers, it reads live; otherwise it
+reads the baked snapshot. Nothing else differs.
 
 ```bash
-cd dashboard
-python server.py --open        # Windows: double-click start.bat instead
-```
+# baked mode, exactly as GitHub Pages serves it
+cd site && python3 -m http.server 8811
 
-Opens <http://127.0.0.1:8765>. Requires Python 3.9+ and any modern browser. Nothing to install.
+# live mode
+cd dashboard && python3 server.py --open        # → http://127.0.0.1:8765
+
+# refresh the published snapshot (~179 scopes + 54 matrices, ≈30 s)
+python3 scripts/bake_site.py
+```
 
 Command line, when you just want the numbers:
 
@@ -29,35 +63,8 @@ python scripts/jaipur_rto_vehicles.py --rto 14           # RJ-14 only
 python scripts/jaipur_rto_vehicles.py --rto 0 --csv out  # whole state + CSV/JSON
 ```
 
----
-
-## What the dashboard does
-
-| View | What it answers |
-|---|---|
-| **KPI strip** | Total registered, current year to date, last full year with YoY, 10-year CAGR, peak year, years of history |
-| **Annual registrations** | Registrations per year across the full history; area, line or YoY bars; linear or log; brush-zoom |
-| **Composition over time** | Stacked bars of any dimension (9 of them) per year, in counts or % share, top-N + "Other" |
-| **Year detail** | For one year: top vehicle classes, fuels and categories with values and shares |
-| **Year × class heatmap** | Which classes drove which years, as a dense colour grid |
-| **Full table** | Every year with registrations, YoY, cumulative total and share; sortable, searchable, CSV export |
-| **Compare** | Up to five offices overlaid on one chart |
-| **Insights** | Auto-written summary: peak, sharpest rise/fall, decade CAGR, dominant class, partial-year warning |
-
-### Things you can do
-
-- **Scope** any state → RTO/DTO (all 143 Rajasthan offices, grouped; fitness centres kept separate).
-- **Zoom** by dragging across the trend chart, or with 10/25/50-year/full-history presets.
-- **Inspect a year** by clicking it in any chart — the detail card, table and markers follow.
-- **Drill** with `Shift`-click on a legend chip, a stacked segment or a heatmap cell to filter
-  the whole dashboard to that class/fuel/category. `Esc` clears.
-- **Compare** offices; alternating solid/dashed lines so colour isn't the only cue.
-- **Switch number format** between Indian (L / Cr) and plain comma grouping.
-- **Export** CSV of the visible series or a JSON bundle of everything loaded.
-- **Share** a view — scope, metric, dimension, zoom and drill live in the URL hash.
-- **Refresh** clears the local cache and re-pulls from upstream.
-
-![Dashboard, light theme](docs/screenshot-light.png)
+Requirements: Python 3.9+, any modern browser. No packages, no build step, no CDN, no fonts to
+download.
 
 ---
 
@@ -65,70 +72,91 @@ python scripts/jaipur_rto_vehicles.py --rto 0 --csv out  # whole state + CSV/JSO
 
 ```
 .
-├── README.md                  ← you are here
-├── AGENTS.md                  ← operating manual for AI agents / new contributors
-├── dashboard/
-│   ├── server.py              ← stdlib HTTP server: static files + API proxy + disk cache
-│   ├── start.bat              ← double-click launcher (Windows)
-│   ├── README.md              ← dashboard-specific guide
-│   └── static/
-│       ├── index.html         ← layout and controls
-│       ├── styles.css         ← dark/light theme
-│       └── app.js             ← state, data loading, SVG charts, drill-down, exports
+├── site/                     ← the web app — this is what gets published
+│   ├── index.html            layout
+│   ├── solid-glass.css       the Solid Glass material (MIT, deeplethe/solid-glass)
+│   ├── site.css              layout and chart marks only
+│   ├── app.js                state, data adapters, SVG charts, exports
+│   └── data/                 the baked snapshot: manifest + one file per matrix
 ├── scripts/
-│   └── jaipur_rto_vehicles.py ← standalone CLI (stdlib only), CSV/JSON output
-└── docs/
-    ├── API.md                 ← exact upstream endpoint contract + quirks
-    ├── ARCHITECTURE.md        ← data flow, caching, chart engine, state model
-    └── DATA-NOTES.md          ← what the numbers mean, and how not to misread them
+│   ├── bake_site.py          pulls the snapshot the static page runs on
+│   └── jaipur_rto_vehicles.py  standalone CLI (stdlib only)
+├── dashboard/
+│   ├── server.py             live proxy: serves site/ and /api/*
+│   ├── start.bat             double-click launcher (Windows)
+│   └── README.md             live-mode guide
+├── docs/
+│   ├── API.md                exact upstream contract + quirks
+│   ├── ARCHITECTURE.md       data flow, chart engine, state model
+│   ├── DATA-NOTES.md         what the numbers mean, and how not to misread them
+│   └── DEPLOY.md             how the page is published and refreshed
+├── .github/workflows/pages.yml   publishes site/ to GitHub Pages on push
+└── AGENTS.md                 operating manual for an AI agent or new contributor
 ```
 
 ---
 
 ## How it works, in one paragraph
 
-`server.py` proxies four GET endpoints on `analytics.parivahan.gov.in`, caches every response
-on disk for six hours (stale-on-error), and fans out breakdown requests across a small thread
-pool. The browser never talks to the upstream API — it only talks to `127.0.0.1`. `app.js`
-holds one flat `state` object, renders hand-written SVG, and re-renders on change. Details:
+`scripts/bake_site.py` pulls every scope's yearly series and the Jaipur matrices into
+`site/data/` — one file per (scope, dimension) so the page loads only what it shows.
+`app.js` holds one flat `state` object, renders hand-written SVG from it, and re-renders on
+change; a data adapter hides whether the numbers came from `data/*.json` or from `server.py`.
+That server proxies the upstream endpoints with a six-hour disk cache and an eight-wide thread
+pool, and is the only part that talks to the government at all. Details:
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ---
 
 ## Reading the numbers correctly
 
-- **"Registered" = recorded in VAHAN.** It is the cumulative register of every registration on
-  record since the office opened — not the count of vehicles currently plying. De-registered
-  and scrapped vehicles are not necessarily removed.
-- **The newest year is year-to-date** and is labelled `YTD` everywhere. It is never comparable
-  to a full year.
-- **Counts are by office of registration.** Jaipur district is split across RJ-14, RJ-59,
-  RJ-141, RJ-142 and RJ-52 — pick *All offices in this state* for the state total.
-- **Integrity guard:** the sum of the yearly series equals the API's cumulative total for the
-  same office, and the class distribution sums to it too. If that stops being true, a parameter
-  is wrong and the dashboard is showing bad data.
+- **"Registered" = recorded in VAHAN.** It is the cumulative register of every registration at
+  that office since it opened — not the count of vehicles currently plying. De-registered and
+  scrapped vehicles are not necessarily removed.
+- **The newest year is year to date** and is labelled `YTD` everywhere: on the KPI, the axis, the
+  table, and by a dashed rule. It is never comparable to a full year, so it never gets a YoY
+  figure and never wins "peak year".
+- **Counts are by office of registration.** Jaipur district spans RJ-14, RJ-59, RJ-141, RJ-142 and
+  RJ-52 — pick *All offices in this state* for the state total.
+- **Integrity guard:** for every scope, Σ(yearly series) = the API's cumulative total. The sidebar
+  shows that equality live (`Σ yearly = 1,727,033 = cumulative total ✓`). If it ever reads `≠`,
+  a parameter is wrong and the charts are lying.
 
-Full explanation and known anomalies: [docs/DATA-NOTES.md](docs/DATA-NOTES.md).
+Full explanation, anomalies and worked examples: **[docs/DATA-NOTES.md](docs/DATA-NOTES.md)**.
+
+---
+
+## The design
+
+Solid Glass — a dark-first material from [deeplethe/solid-glass](https://github.com/deeplethe/solid-glass)
+(MIT): neutral smoked panes that read solid from a distance and only as glass at the edge, a line
+of light along the top, a hairline round, a shadow gathered underneath. No gradient across a face,
+no refraction, no colour of its own. Charts are greys, with one brand hue on the leading series
+where the series must be told apart. Light theme included; a "reduce transparency" switch drops
+the blur for older GPUs.
 
 ---
 
 ## Requirements and limits
 
-- Python 3.9+, no third-party packages; any modern browser.
-- The server binds to `127.0.0.1` only. Upstream blocks datacenter IPs and headless browsers,
-  so run this from a normal machine on a normal connection.
-- Upstream is undocumented and has changed host once already (VAHAN 4 → Analytics). The
-  endpoint contract is pinned in `server.py` and written down in [docs/API.md](docs/API.md).
-- First load of a new breakdown dimension takes a few seconds (one upstream call per value,
-  cached afterwards).
+- The published page is a **snapshot**; the sidebar says when it was taken. Re-bake and push to
+  update it — see [docs/DEPLOY.md](docs/DEPLOY.md).
+- The snapshot carries **yearly series for 36 states and all 143 Rajasthan offices**, and the full
+  year × dimension matrices for **Jaipur's five offices and the Rajasthan total** (marked ◆ in the
+  office picker). A matrix costs one upstream request per value — up to 76 per dimension — so
+  extending it to every office is a deliberate choice, not a default: see `DEEP` in
+  `scripts/bake_site.py`.
+- Upstream blocks datacenter IPs and headless browsers, and has changed host once already
+  (VAHAN 4 → Analytics). The contract is pinned in `server.py` and written down in
+  [docs/API.md](docs/API.md).
 - Data is the government's; this repository only provides tooling.
 
 ---
 
 ## For AI agents
 
-Start with [AGENTS.md](AGENTS.md). It contains the repo map, the invariants you must not break,
-the exact commands, and a symptom → cause → fix debugging table.
+Start with [AGENTS.md](AGENTS.md): repo map, the invariants you must not break, exact commands,
+and a symptom → cause → fix table.
 
 ## Upstream
 

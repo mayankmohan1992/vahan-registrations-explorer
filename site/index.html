@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VAHAN Registrations Explorer — Jaipur RTO and every office in Rajasthan</title>
+<meta name="description" content="Every vehicle registration on record at Jaipur's RTOs (RJ-14, RJ-59, RJ-141, RJ-52, RJ-142) and all 143 Rajasthan offices, 1889–2026 — sliceable by vehicle class, fuel, emission norm, owner type and more. Built from the government's own VAHAN register.">
+<meta name="theme-color" content="#0f0f0f">
+<meta property="og:title" content="VAHAN Registrations Explorer">
+<meta property="og:description" content="Every registration on record at Jaipur's RTOs, 1936–2026, sliceable by class, fuel, emission norm and owner type.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23181818'/%3E%3Crect x='7' y='7' width='18' height='18' rx='4' fill='none' stroke='%23f5f5f5' stroke-width='1.5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="solid-glass.css">
+<link rel="stylesheet" href="site.css">
+</head>
+<body class="sg">
+<a class="skip" href="#main">Skip to the data</a>
+
+<header class="topbar sg-panel">
+  <div class="brand">
+    <span class="mark sg-solid" aria-hidden="true"></span>
+    <div class="brandtext">
+      <span class="brandname">VAHAN</span>
+      <span class="brandsub">Registrations Explorer</span>
+    </div>
+  </div>
+
+  <div class="topscope">
+    <span class="sg-label">Now showing</span>
+    <strong id="topScope" class="sg-num">loading</strong>
+    <span id="topSub" class="sg-muted"></span>
+  </div>
+
+  <div class="topactions">
+    <span id="modeBadge" class="sg-badge sg-control sg-muted" title="Where the numbers come from">…</span>
+    <button id="btnTheme" class="sg-btn sg-btn--ghost" type="button" aria-label="Switch theme" title="Switch theme (t)">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/><circle cx="12" cy="12" r="4"/></svg>
+    </button>
+    <button id="btnGlass" class="sg-btn sg-btn--ghost" type="button" aria-label="Toggle transparency" title="Opaque panes (no blur) (g)">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 15h18M9 3v18"/></svg>
+    </button>
+    <a class="sg-btn sg-btn--ghost" href="https://github.com/mayankmohan1992/vahan-registrations-explorer" aria-label="Source on GitHub" title="Source, method and every caveat">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.2 1.9 1.2 1.1 1.9 2.9 1.4 3.6 1 .1-.8.4-1.4.8-1.7-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.2-3.2 4.4 4.4 0 0 1 .2-3.2s1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.5 4.2 18.5 4.5 18.5 4.5a4.4 4.4 0 0 1 .2 3.2 4.7 4.7 0 0 1 1.2 3.2c0 4.7-2.8 5.7-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>
+    </a>
+  </div>
+</header>
+
+<div class="shell">
+  <aside class="rail sg-panel" aria-label="Controls">
+    <section class="railblock">
+      <label class="sg-label" for="selState">State / UT</label>
+      <select id="selState" class="sg-input"></select>
+
+      <label class="sg-label" for="selOffice">Office</label>
+      <select id="selOffice" class="sg-input"></select>
+      <p class="hint sg-muted" id="officeHint">◆ marks offices whose full class / fuel / emission matrices are in this build.</p>
+    </section>
+
+    <hr class="sg-divider">
+
+    <section class="railblock">
+      <div class="railhead">
+        <span class="sg-label">Compare</span>
+        <span class="sg-muted sg-num" id="cmpCount">0 / 4</span>
+      </div>
+      <select id="selAdd" class="sg-input" aria-label="Add a scope to the comparison"></select>
+      <div id="cmpChips" class="chips"></div>
+    </section>
+
+    <hr class="sg-divider">
+
+    <section class="railblock">
+      <span class="sg-label">Numbers</span>
+      <div class="seg" id="segFmt" role="group" aria-label="Number format">
+        <button type="button" class="sg-btn sg-control" data-fmt="in">Lakh / Cr</button>
+        <button type="button" class="sg-btn sg-control" data-fmt="plain">1,00,000</button>
+      </div>
+      <label class="check">
+        <input type="checkbox" id="chkOpaque">
+        <span>Reduce transparency<em class="sg-muted">faster on old GPUs</em></span>
+      </label>
+    </section>
+
+    <hr class="sg-divider">
+
+    <section class="railblock prov">
+      <span class="sg-label">Provenance</span>
+      <p class="sg-muted" id="provLine">…</p>
+      <p class="sg-muted" id="provIntegrity"></p>
+    </section>
+  </aside>
+
+  <main id="main">
+    <div class="kpis" id="kpis" aria-label="Headline numbers"></div>
+
+    <section class="sg-card card" id="cardMain">
+      <div class="cardhead">
+        <div class="cardtitle">
+          <h2 class="sg-title">Registrations per year</h2>
+          <p class="sub sg-muted" id="mainSub">Drag across the plot to zoom · click a year to inspect it.</p>
+        </div>
+        <div class="cardtools">
+          <div class="seg" id="segMetric" role="group" aria-label="Metric">
+            <button type="button" class="sg-btn sg-control" data-metric="annual">Annual</button>
+            <button type="button" class="sg-btn sg-control" data-metric="cumulative">Cumulative</button>
+            <button type="button" class="sg-btn sg-control" data-metric="yoy">YoY %</button>
+          </div>
+          <button type="button" class="sg-btn sg-control" id="btnLog" aria-pressed="false" title="Logarithmic scale">log</button>
+          <div class="seg" id="segRange" role="group" aria-label="Range">
+            <button type="button" class="sg-btn sg-control" data-range="10">10 y</button>
+            <button type="button" class="sg-btn sg-control" data-range="25">25 y</button>
+            <button type="button" class="sg-btn sg-control" data-range="50">50 y</button>
+            <button type="button" class="sg-btn sg-control" data-range="all">All</button>
+          </div>
+        </div>
+      </div>
+      <div class="charthost" id="hostMain"></div>
+      <div class="legend" id="legendMain"></div>
+      <div class="cardfoot">
+        <span class="sg-muted" id="mainFoot"></span>
+        <div class="footbtns">
+          <button type="button" class="sg-btn sg-btn--ghost" id="btnCsvMain">Download CSV</button>
+          <button type="button" class="sg-btn sg-btn--ghost" id="btnJson">Download JSON</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="row split">
+      <section class="sg-card card" id="cardComp">
+        <div class="cardhead">
+          <div class="cardtitle">
+            <h2 class="sg-title">Composition over time</h2>
+            <p class="sub sg-muted">Hover a segment for its count · shift-click to drill into it.</p>
+          </div>
+          <div class="cardtools">
+            <select id="selDim" class="sg-input compact" aria-label="Dimension"></select>
+            <select id="selTop" class="sg-input compact" aria-label="Series shown" title="How many series are drawn individually">
+              <option value="5">top 5</option>
+              <option value="8">top 8</option>
+              <option value="12">top 12</option>
+              <option value="20">top 20</option>
+            </select>
+            <div class="seg" id="segPct" role="group" aria-label="Scale">
+              <button type="button" class="sg-btn sg-control" data-pct="0">count</button>
+              <button type="button" class="sg-btn sg-control" data-pct="1">%</button>
+            </div>
+          </div>
+        </div>
+        <div class="charthost" id="hostComp"></div>
+        <div class="legend" id="legendComp"></div>
+      </section>
+
+      <section class="sg-card card" id="cardInsights">
+        <div class="cardhead">
+          <div class="cardtitle">
+            <h2 class="sg-title">What the data says</h2>
+            <p class="sub sg-muted">Written from the series on screen, nothing else.</p>
+          </div>
+        </div>
+        <ul class="insights" id="insights"></ul>
+      </section>
+    </div>
+
+    <section class="sg-card card" id="cardHeat">
+      <div class="cardhead">
+        <div class="cardtitle">
+          <h2 class="sg-title">Which classes drove which years</h2>
+          <p class="sub sg-muted" id="heatSub">One row per class, one column per year — the brighter the cell, the more registrations.</p>
+        </div>
+        <div class="cardtools heatkey">
+          <span class="sg-muted sg-num" id="heatPeak"></span>
+          <span class="scale" title="fewer → more registrations" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        </div>
+      </div>
+      <div class="charthost heat" id="hostHeat"></div>
+    </section>
+
+    <section class="sg-card card" id="cardYear">
+        <div class="cardhead">
+          <div class="cardtitle">
+            <h2 class="sg-title">Year detail</h2>
+            <p class="sub sg-muted" id="yearSub"></p>
+          </div>
+          <div class="cardtools">
+            <select id="selYear" class="sg-input compact" aria-label="Year"></select>
+          </div>
+        </div>
+      <div class="yearcols" id="yearDetail"></div>
+    </section>
+
+    <section class="sg-card card" id="cardTable">
+        <div class="cardhead">
+          <div class="cardtitle">
+            <h2 class="sg-title">Every year on record</h2>
+            <p class="sub sg-muted" id="tableSub"></p>
+          </div>
+          <div class="cardtools">
+            <input id="tableSearch" class="sg-input compact" type="search" placeholder="filter years" aria-label="Filter years">
+          </div>
+        </div>
+        <div class="tablewrap">
+        <table class="grid">
+            <thead>
+              <tr>
+                <th data-sort="year" class="num">Year</th>
+                <th data-sort="value" class="num">Registrations</th>
+                <th data-sort="yoy" class="num">YoY</th>
+                <th data-sort="cum" class="num">Cumulative</th>
+                <th data-sort="share" class="num">Share</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+    </section>
+
+    <footer class="pagefoot">
+      <p class="sg-muted">
+        Every figure is a registration event recorded in <strong>VAHAN</strong> at an office of registration
+        — the register, not the vehicles currently plying. The newest year is <span class="ytd">YTD</span>
+        and is never comparable with a full year. Offices are not districts.
+        <span class="sg-mono">L</span> = lakh (10<sup>5</sup>), <span class="sg-mono">Cr</span> = crore (10<sup>7</sup>).
+      </p>
+      <p class="sg-muted" id="footProv"></p>
+    </footer>
+  </main>
+</div>
+
+<div id="tip" class="tip sg-popover" role="status" aria-live="polite"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
